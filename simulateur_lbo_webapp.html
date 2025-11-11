@@ -1,0 +1,405 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Simulateur LBO</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&display=swap" rel="stylesheet">
+    <style>
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #f7f7f9;
+        }
+        .card {
+            background-color: white;
+            box-shadow: 0 10px 15px rgba(0, 0, 0, 0.1);
+            border-radius: 12px;
+            padding: 1.5rem;
+            transition: transform 0.2s;
+        }
+        input[type="number"] {
+            appearance: none;
+            -moz-appearance: textfield;
+            border: 1px solid #ddd;
+            border-radius: 8px;
+            padding: 8px;
+            width: 100%;
+            transition: border-color 0.3s;
+        }
+        input[type="number"]:focus {
+            outline: none;
+            border-color: #3b82f6;
+            box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.2);
+        }
+        .result-box {
+            background-color: #e0f2f1; /* Teal 50 */
+            border: 2px solid #2dd4bf; /* Teal 400 */
+            color: #0d9488; /* Teal 700 */
+        }
+        .tri-value {
+            font-size: 2.5rem;
+            font-weight: 700;
+        }
+        /* Classe pour la couleur dynamique du cash-out/cash-in net */
+        .cash-flow-positive {
+            color: #10b981; /* Green 500 */
+        }
+        .cash-flow-negative {
+            color: #ef4444; /* Red 500 */
+        }
+        @media (max-width: 1024px) {
+            .grid-cols-1-lg-3 {
+                grid-template-columns: 1fr;
+            }
+        }
+    </style>
+</head>
+<body class="p-4 sm:p-8">
+
+    <div class="max-w-4xl mx-auto">
+        <h1 class="text-3xl font-bold text-gray-800 mb-6 text-center">Simulateur d'Opération LBO</h1>
+        <p class="text-center text-gray-600 mb-8">Déterminez le Taux de Rendement Interne (TRI) d'un montage LBO sur 5 ans en ajustant les leviers financiers et opérationnels.</p>
+
+        <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+
+            <!-- Col 1: Paramètres d'Acquisition -->
+            <div class="card lg:col-span-1">
+                <h2 class="text-xl font-semibold mb-4 text-gray-700 border-b pb-2">1. Paramètres d'Acquisition (Année 0)</h2>
+
+                <div class="space-y-4">
+                    <label class="block">
+                        <span class="text-sm font-medium text-gray-600">Valorisation de l'Entreprise Cible (€M)</span>
+                        <input type="number" id="valuation" value="10" min="1" step="0.1" class="mt-1">
+                    </label>
+                    <label class="block">
+                        <span class="text-sm font-medium text-gray-600">EBITDA Initial (Année 0, €M)</span>
+                        <input type="number" id="ebitda_y0" value="2" min="0.1" step="0.1" class="mt-1">
+                    </label>
+                    <label class="block">
+                        <span class="text-sm font-medium text-gray-600">Ratio Dette / Prix Acquisition (%)</span>
+                        <input type="number" id="debt_ratio" value="70" min="50" max="90" step="1" class="mt-1">
+                    </label>
+                    <label class="block">
+                        <span class="text-sm font-medium text-gray-600">Coût Annuel de la Dette (Taux d'intérêt, %)</span>
+                        <input type="number" id="debt_cost" value="6" min="1" max="15" step="0.1" class="mt-1">
+                    </label>
+                </div>
+            </div>
+
+            <!-- Col 2: Paramètres Opérationnels & Sortie -->
+            <div class="card lg:col-span-1">
+                <h2 class="text-xl font-semibold mb-4 text-gray-700 border-b pb-2">2. Leviers Opérationnels & Sortie</h2>
+
+                <div class="space-y-4">
+                    <label class="block">
+                        <span class="text-sm font-medium text-gray-600">Durée du LBO (Années)</span>
+                        <input type="number" id="duration" value="5" min="3" max="7" step="1" class="mt-1">
+                    </label>
+                    <label class="block">
+                        <span class="text-sm font-medium text-gray-600">Croissance Annuelle de l'EBITDA (%)</span>
+                        <input type="number" id="ebitda_growth" value="8" min="0" max="30" step="0.1" class="mt-1">
+                    </label>
+                    <label class="block">
+                        <span class="text-sm font-medium text-gray-600">Capex / EBITDA (%)</span>
+                        <input type="number" id="capex_ratio" value="20" min="5" max="50" step="1" class="mt-1">
+                    </label>
+                    <label class="block">
+                        <span class="text-sm font-medium text-gray-600">Multiple d'EBITDA à la Sortie (Exit Multiple)</span>
+                        <input type="number" id="exit_multiple" value="6" min="4" max="15" step="0.1" class="mt-1">
+                    </label>
+                </div>
+            </div>
+            
+            <!-- Col 3: Répartition & Résultat -->
+            <div class="card lg:col-span-1 flex flex-col justify-between">
+                <div>
+                    <h2 class="text-xl font-semibold mb-4 text-gray-700 border-b pb-2">3. Répartition & Flux Actionnaires</h2>
+
+                    <!-- Nouveau champ pour la vente initiale (CASH IN) -->
+                    <label class="block mb-4">
+                        <span class="text-sm font-medium text-gray-600">Pourcentage Vendu par le Propriétaire au Fonds (%)</span>
+                        <input type="number" id="manager_sell_percentage" value="80" min="0" max="100" step="1" class="mt-1">
+                    </label>
+
+                    <!-- Ancien champ pour le roll-over (Equity %) -->
+                    <label class="block mb-4">
+                        <span class="text-sm font-medium text-gray-600">Part finale de l'Equity HoldCo du Propriétaire (%)</span>
+                        <input type="number" id="manager_equity_share" value="20" min="0" max="50" step="1" class="mt-1">
+                    </label>
+
+                    <div id="results" class="space-y-2 text-gray-700">
+                        <p>Fonds Propres (Equity) total injecté : <span id="equity_in_total" class="font-semibold text-blue-600">0 M€</span></p>
+                        <p>Dette initiale (€M) : <span id="debt_in" class="font-semibold text-blue-600">0 M€</span></p>
+                        <p class="pt-2 font-bold text-gray-800 border-t mt-2">Synthèse du Propriétaire (M€)</p>
+                        <p class="pl-4">Gain initial net (Année 0) : <span id="manager_y0_cash" class="font-semibold">0 M€</span></p>
+                        <p class="pl-4">Cash total de Sortie (Année N) : <span id="equity_out_manager" class="font-semibold text-green-600">0 M€</span></p>
+                        <p class="pt-2 font-bold text-gray-800 border-t mt-2">Synthèse du Fonds (M€)</p>
+                        <p class="pl-4">Cash total de Sortie (Année N) : <span id="equity_out_fund" class="font-semibold text-green-600">0 M€</span></p>
+
+                    </div>
+                </div>
+
+                <div class="result-box mt-6 p-4 text-center rounded-lg">
+                    <p class="text-sm font-semibold">Taux de Rendement Interne (TRI) du Fonds</p>
+                    <div id="tri_display_fund" class="tri-value">0.0%</div>
+                    <p class="text-sm font-semibold mt-2">TRI du Propriétaire (sur l'investissement réinvesti)</p>
+                    <div id="tri_display_manager" class="text-2xl font-bold">0.0%</div>
+                </div>
+            </div>
+
+        </div>
+
+        <!-- Tableau des Flux de Trésorerie (Optionnel mais instructif) -->
+        <div class="mt-8 card overflow-x-auto">
+            <h2 class="text-xl font-semibold mb-4 text-gray-700 border-b pb-2">Détail des Flux de Trésorerie (M€)</h2>
+            <table id="cash_flow_table" class="min-w-full divide-y divide-gray-200">
+                <thead>
+                    <tr class="bg-gray-50 text-xs font-medium text-gray-500 uppercase tracking-wider">
+                        <th class="px-6 py-3 text-left">Année</th>
+                        <th class="px-6 py-3 text-left">EBITDA</th>
+                        <th class="px-6 py-3 text-left">FCF</th>
+                        <th class="px-6 py-3 text-left">Service de la Dette (Intérêts + Amort.)</th>
+                        <th class="px-6 py-3 text-left">Dette Restante</th>
+                        <th class="px-6 py-3 text-left">Cash Total pour l'Equity</th>
+                    </tr>
+                </thead>
+                <tbody id="cash_flow_body" class="bg-white divide-y divide-gray-200 text-sm text-gray-700">
+                    <!-- Les lignes seront insérées ici par JavaScript -->
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+    <script>
+        // Fonction pour calculer le TRI (Taux de Rendement Interne)
+        // Méthode de la Recherche par intervalles (Approximation)
+        function calculateIRR(cashFlows, guess = 0.1) {
+            // Vérifie le cas trivial ou l'absence de flux négatif (pas un vrai TRI)
+            if (cashFlows.length === 0 || cashFlows.every(c => c >= 0)) return null; 
+            
+            const maxIterations = 100;
+            const tolerance = 0.0001;
+
+            // La valeur initiale (guess) peut être ajustée
+            let rate = guess; 
+            
+            // Si le premier flux (investissement) est non-négatif, cela ne donnera pas un TRI classique.
+            if (cashFlows[0] >= 0 && cashFlows.length > 1) {
+                rate = 0.1; 
+            }
+            
+            for (let i = 0; i < maxIterations; i++) {
+                let npv = 0;
+                let npvPrime = 0;
+
+                for (let t = 0; t < cashFlows.length; t++) {
+                    const power = Math.pow(1 + rate, t);
+                    npv += cashFlows[t] / power;
+                    npvPrime -= cashFlows[t] * t / Math.pow(1 + rate, t + 1);
+                }
+
+                if (Math.abs(npv) < tolerance) {
+                    return rate;
+                }
+                
+                // Méthode de Newton
+                let newRate = rate - npv / npvPrime;
+
+                // Contrôle de la nouvelle valeur pour éviter la divergence
+                if (newRate <= -1) newRate = -0.99;
+                if (Math.abs(newRate) > 10) newRate = rate / 2; // Limiter les bonds trop importants
+                
+                rate = newRate;
+            }
+            return null; // N'a pas pu converger
+        }
+
+        // Fonction principale de simulation LBO
+        function calculateLBO() {
+            // 1. Récupération et conversion des paramètres d'entrée
+            const V = parseFloat(document.getElementById('valuation').value); // Valorisation (M€)
+            const EBITDA_Y0 = parseFloat(document.getElementById('ebitda_y0').value); // EBITDA initial (M€)
+            const DR = parseFloat(document.getElementById('debt_ratio').value) / 100; // Ratio Dette / Prix Acquisition
+            const DC = parseFloat(document.getElementById('debt_cost').value) / 100; // Coût de la Dette
+            const DURATION = parseInt(document.getElementById('duration').value); // Durée (Années)
+            const EGR = parseFloat(document.getElementById('ebitda_growth').value) / 100; // Croissance Annuelle de l'EBITDA
+            const CR = parseFloat(document.getElementById('capex_ratio').value) / 100; // Capex / EBITDA Ratio
+            const EM = parseFloat(document.getElementById('exit_multiple').value); // Multiple d'EBITDA à la Sortie
+            
+            // Paramètres actionnaires
+            const MGR_SHARE = parseFloat(document.getElementById('manager_equity_share').value) / 100; // Part du Propriétaire dans l'Equity HoldCo (Roll-over)
+            const MGR_SELL_PERCENTAGE = parseFloat(document.getElementById('manager_sell_percentage').value) / 100; // % Vendu initialement (Cash-out)
+
+            // Taux d'impôt simplifié
+            const TAX_RATE = 0.25; 
+
+            // Validation simple pour éviter les scénarios non LBO ou division par zéro
+            if (DURATION === 0 || DR >= 1 || V === 0 || isNaN(V) || isNaN(EBITDA_Y0)) {
+                 // Gérer l'affichage d'erreur ou de N/A
+                document.getElementById('tri_display_fund').textContent = 'N/A';
+                document.getElementById('tri_display_manager').textContent = 'N/A';
+                document.getElementById('cash_flow_body').innerHTML = '';
+                return;
+            }
+
+            // Amortissement de la dette annuel simplifié (linéaire)
+            const AMORTIZATION_RATE = 1 / DURATION; 
+            
+
+            // 2. Calcul des variables d'acquisition (Année 0)
+            const DEBT_IN = V * DR;
+            const EQUITY_IN_TOTAL = V * (1 - DR); // Capital total injecté dans la HoldCo
+
+            // Répartition de l'Equity (HoldCo)
+            const EQUITY_IN_MANAGER = EQUITY_IN_TOTAL * MGR_SHARE; // Cash OUT du Manager (Roll-over)
+            const EQUITY_IN_FUND = EQUITY_IN_TOTAL * (1 - MGR_SHARE); // Cash OUT du Fonds
+
+            // Gain initial du manager (Cash IN pour le manager)
+            const CASH_FROM_SALE_TO_FUND = V * MGR_SELL_PERCENTAGE;
+            
+            // Flux net du manager à l'année 0 (Information seulement)
+            const MANAGER_NET_CASH_Y0 = CASH_FROM_SALE_TO_FUND - EQUITY_IN_MANAGER;
+
+            // Mise à jour de l'affichage Année 0
+            document.getElementById('equity_in_total').textContent = `${EQUITY_IN_TOTAL.toFixed(2)} M€`;
+            document.getElementById('debt_in').textContent = `${DEBT_IN.toFixed(2)} M€`;
+            
+            const managerY0CashElement = document.getElementById('manager_y0_cash');
+            managerY0CashElement.textContent = `${MANAGER_NET_CASH_Y0.toFixed(2)} M€`;
+            
+            // Mise à jour de la couleur pour le gain net (Cash-out / Cash-in)
+            managerY0CashElement.className = `font-semibold ${MANAGER_NET_CASH_Y0 >= 0 ? 'cash-flow-positive' : 'cash-flow-negative'}`;
+
+            
+            // 3. Préparation des flux de trésorerie (Cash Flows)
+            let currentDebt = DEBT_IN;
+            let currentEBITDA = EBITDA_Y0;
+            
+            // TRI Fonds : Flux initial = son investissement (cash out, NEGATIF)
+            let fundCashFlows = [-EQUITY_IN_FUND]; 
+            // TRI Propriétaire : Flux initial = son réinvestissement (cash out, NEGATIF)
+            let managerCashFlows = [-EQUITY_IN_MANAGER]; 
+            
+            let totalCashFlows = [-EQUITY_IN_TOTAL]; // Pour le tableau
+
+            // Suppression des lignes précédentes dans le tableau
+            const tableBody = document.getElementById('cash_flow_body');
+            tableBody.innerHTML = '';
+            
+            let managerExitCash = 0; 
+            let fundExitCash = 0; 
+
+
+            // 4. Simulation année par année (Année 1 à N)
+            for (let year = 1; year <= DURATION; year++) {
+                // a. Calculs Opérationnels pour l'année Y
+                currentEBITDA = currentEBITDA * (1 + EGR); 
+                
+                // Impôts et Capex
+                const IS_CASH_CONSUMPTION = currentEBITDA * TAX_RATE; 
+                const CAPEX = currentEBITDA * CR;
+
+                // FCF (Cash disponible AVANT service de la dette)
+                const FCF = currentEBITDA - IS_CASH_CONSUMPTION - CAPEX; 
+                
+                // b. Service de la Dette
+                const INTEREST_PAYMENT = currentDebt * DC;
+                const PRINCIPAL_REPAYMENT = DEBT_IN * AMORTIZATION_RATE;
+                const REPAYMENT_CASH = Math.min(FCF, PRINCIPAL_REPAYMENT + INTEREST_PAYMENT);
+                let actualPrincipalRepayment = Math.max(0, REPAYMENT_CASH - INTEREST_PAYMENT);
+                
+                currentDebt -= actualPrincipalRepayment;
+                currentDebt = Math.max(0, currentDebt); 
+
+                // Cash résiduel pour l'Equity (dividende remonté)
+                const RESIDUAL_CASH = FCF - REPAYMENT_CASH; 
+                
+                // c. Préparation des flux (Cash Total pour l'Equity)
+                let totalEquityFlow = RESIDUAL_CASH; 
+                
+                // d. Cas de la Sortie (Dernière Année)
+                if (year === DURATION) {
+                    // Valorisation de la cible à la sortie
+                    const EXIT_VALUE = currentEBITDA * EM;
+                    
+                    // Cash de sortie pour la Holding (Valeur de sortie - Dette restante)
+                    const CASH_FOR_HOLDING_AT_EXIT = EXIT_VALUE - currentDebt; 
+                    
+                    // Ce cash est le flux final pour les actionnaires
+                    totalEquityFlow += CASH_FOR_HOLDING_AT_EXIT;
+                    
+                    // Répartition du cash de sortie (dividendes annuels + cash de sortie)
+                    managerExitCash = (RESIDUAL_CASH + CASH_FOR_HOLDING_AT_EXIT) * MGR_SHARE;
+                    fundExitCash = (RESIDUAL_CASH + CASH_FOR_HOLDING_AT_EXIT) * (1 - MGR_SHARE);
+                    
+                    // Mise à jour des flux de sortie pour les TRI individuels
+                    managerCashFlows.push(managerExitCash);
+                    fundCashFlows.push(fundExitCash);
+
+                    // Affichage des résultats de sortie
+                    document.getElementById('equity_out_manager').textContent = `${managerExitCash.toFixed(2)} M€`;
+                    document.getElementById('equity_out_fund').textContent = `${fundExitCash.toFixed(2)} M€`;
+                    
+                } else {
+                    // Répartition du Cash résiduel annuel (dividendes)
+                    managerCashFlows.push(RESIDUAL_CASH * MGR_SHARE);
+                    fundCashFlows.push(RESIDUAL_CASH * (1 - MGR_SHARE));
+                }
+
+                totalCashFlows.push(totalEquityFlow); // Ajout du flux de l'année total
+                
+                // Insertion dans le tableau
+                const newRow = tableBody.insertRow();
+                newRow.innerHTML = `
+                    <td class="px-6 py-4 whitespace-nowrap font-medium">${year}</td>
+                    <td class="px-6 py-4 whitespace-nowrap">${currentEBITDA.toFixed(2)}</td>
+                    <td class="px-6 py-4 whitespace-nowrap text-green-700">${FCF.toFixed(2)}</td>
+                    <td class="px-6 py-4 whitespace-nowrap text-red-700">${(INTEREST_PAYMENT + actualPrincipalRepayment).toFixed(2)} (${INTEREST_PAYMENT.toFixed(2)} + ${actualPrincipalRepayment.toFixed(2)})</td>
+                    <td class="px-6 py-4 whitespace-nowrap font-semibold">${currentDebt.toFixed(2)}</td>
+                    <td class="px-6 py-4 whitespace-nowrap text-blue-700">${totalEquityFlow.toFixed(2)}</td>
+                `;
+
+            }
+            
+            // 5. Calcul Final des TRI (IRR)
+            const irrFund = calculateIRR(fundCashFlows);
+            const irrManager = calculateIRR(managerCashFlows);
+            
+            // Fonction d'affichage du TRI
+            function displayTRI(id, irr) {
+                const element = document.getElementById(id);
+                if (irr !== null && !isNaN(irr)) {
+                    element.textContent = `${(irr * 100).toFixed(1)}%`;
+                    element.className = (id === 'tri_display_fund' ? 'tri-value' : 'text-2xl font-bold') + ' ' + (irr >= 0.20 ? 'text-green-600' : 'text-orange-500');
+                } else {
+                    element.textContent = 'N/A';
+                    element.className = (id === 'tri_display_fund' ? 'tri-value' : 'text-2xl font-bold') + ' text-red-500';
+                }
+            }
+
+            displayTRI('tri_display_fund', irrFund);
+            displayTRI('tri_display_manager', irrManager);
+        }
+        
+        // Exécution de la simulation par défaut au chargement
+        window.onload = function() {
+            calculateLBO();
+            
+            // Attacher l'événement 'input' à tous les champs pour recalculer en temps réel (ou presque)
+            const inputs = document.querySelectorAll('input[type="number"]');
+            
+            // Suppression du bouton "Lancer la simulation"
+            const launchButton = document.querySelector('button[onclick="calculateLBO()"]');
+            if (launchButton) {
+                launchButton.remove();
+            }
+
+            inputs.forEach(input => {
+                input.addEventListener('input', calculateLBO);
+            });
+        };
+    </script>
+</body>
+</html>
+
